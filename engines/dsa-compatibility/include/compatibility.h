@@ -37,6 +37,9 @@ struct DonorInfo {
 // ─────────────────────────────────────────────────────────────────────────────
 // Directed graph — blood compatibility (8 nodes)
 // Edge from A→B means blood group A can donate to blood group B
+// Time Complexity:
+//   - Lookup & canDonate: O(1) constant time
+//   - Graph Traversals (BFS / DFS): O(V + E) where V = 8, E <= 27
 // ─────────────────────────────────────────────────────────────────────────────
 class BloodCompatibilityGraph {
 public:
@@ -70,6 +73,8 @@ private:
 
 // ─────────────────────────────────────────────────────────────────────────────
 // AVL Tree (templated, keyed by int)
+// Self-Balancing Binary Search Tree with LL, RR, LR, RL Rotations
+// Time Complexity: Search, Insert, Delete guaranteed in O(log N)
 // ─────────────────────────────────────────────────────────────────────────────
 template <typename T>
 class AVLTree {
@@ -259,6 +264,8 @@ void AVLTree<T>::destroy(Node* n) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Hash Map:  blood group string → vector<DonorInfo>
+// Implemented via polynomial rolling hash with separate chaining
+// Time Complexity: Average O(1) for group lookups and donor insertions
 // ─────────────────────────────────────────────────────────────────────────────
 class BloodHashMap {
 public:
