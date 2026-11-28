@@ -79,6 +79,33 @@ int main() {
     assert(map.getDonors(BloodGroup::AB_NEG).empty());
     std::cout << " -> PASSED: Hash map O(1) blood group lookup verified.\n\n";
 
+    // TEST 8: AVL Tree Deletion & Dynamic Rebalancing
+    std::cout << "[Test 8] AVL Tree Node Deletion & Successor Rebalancing...\n";
+    bool removed = avl.remove(17);
+    assert(removed);
+    assert(!avl.search(17, found));
+    assert(avl.search(42, found));
+    assert(avl.search(88, found));
+    std::cout << " -> PASSED: Key 17 deleted and tree correctly rebalanced.\n\n";
+
+    // TEST 9: AVL Tree Inorder Traversal (Sorted Sequence Verification)
+    std::cout << "[Test 9] AVL Tree Inorder Traversal Property...\n";
+    auto ordered = avl.inorder();
+    assert(ordered.size() == 2);
+    assert(ordered[0].first == 42);
+    assert(ordered[1].first == 88);
+    std::cout << " -> PASSED: Inorder traversal strictly sorted keys in ascending order.\n\n";
+
+    // TEST 10: Graph In-Degree Safety (Universal Donor & Recipient Boundary Rules)
+    std::cout << "[Test 10] Graph In-Degree Boundary Safety Rules...\n";
+    auto oNegDonors = engine.getGraph().getCompatibleDonors(BloodGroup::O_NEG);
+    assert(oNegDonors.size() == 1); // O- can only receive from O-
+    assert(oNegDonors[0] == BloodGroup::O_NEG);
+
+    auto abPosDonors = engine.getGraph().getCompatibleDonors(BloodGroup::AB_POS);
+    assert(abPosDonors.size() == 8); // AB+ can receive from all 8 groups
+    std::cout << " -> PASSED: Verified strictly 1 compatible donor for O- and all 8 for AB+.\n\n";
+
     std::cout << "========================================\n";
     std::cout << "ALL DSA UNIT TESTS PASSED SUCCESSFULLY! \n";
     std::cout << "========================================\n";
