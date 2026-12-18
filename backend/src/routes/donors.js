@@ -65,7 +65,19 @@ router.get('/me', authenticate, authorize('donor'), async (req, res) => {
     const [rows] = await db.execute(`
       SELECT d.id, d.user_id, u.first_name, u.last_name, u.email, u.phone,
              bg.group_name as blood_group, d.date_of_birth, d.gender, d.address,
-             d.medical_notes, d.last_donation_date, d.total_donations, d.status
+             d.medical_notes, d.last_donation_date,
+             DATE_FORMAT(d.last_donation_date, '%Y-%m-%d') as last_donation_date_formatted,
+             DATE_FORMAT(DATE_ADD(d.last_donation_date, INTERVAL 3 MONTH), '%Y-%m-%d') as next_eligible_date,
+             CASE
+               WHEN d.last_donation_date IS NOT NULL AND CURDATE() < DATE_ADD(d.last_donation_date, INTERVAL 3 MONTH)
+               THEN 1 ELSE 0
+             END as is_in_cooldown,
+             CASE
+               WHEN d.last_donation_date IS NOT NULL AND CURDATE() < DATE_ADD(d.last_donation_date, INTERVAL 3 MONTH)
+               THEN DATEDIFF(DATE_ADD(d.last_donation_date, INTERVAL 3 MONTH), CURDATE())
+               ELSE 0
+             END as cooldown_days_remaining,
+             d.total_donations, d.status
       FROM donors d
       JOIN users u ON d.user_id = u.id
       JOIN blood_groups bg ON d.blood_group_id = bg.id

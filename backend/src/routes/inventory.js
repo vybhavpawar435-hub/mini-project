@@ -92,7 +92,13 @@ router.post('/donation', authenticate, authorize('staff', 'admin'), async (req, 
 
     // 1. Lock appointment row
     const [appts] = await conn.execute(`
-      SELECT a.id, a.donor_id, a.status, d.blood_group_id
+      SELECT a.id, a.donor_id, a.status, d.blood_group_id,
+             DATE_FORMAT(d.last_donation_date, '%Y-%m-%d') as last_donation_date,
+             DATE_FORMAT(DATE_ADD(d.last_donation_date, INTERVAL 3 MONTH), '%Y-%m-%d') as next_eligible_date,
+             CASE
+               WHEN d.last_donation_date IS NOT NULL AND CURDATE() < DATE_ADD(d.last_donation_date, INTERVAL 3 MONTH)
+               THEN 1 ELSE 0
+             END as in_cooldown
       FROM appointments a
       JOIN donors d ON a.donor_id = d.id
       WHERE a.id = ?
@@ -108,6 +114,13 @@ router.post('/donation', authenticate, authorize('staff', 'admin'), async (req, 
     if (appt.status === 'donated') {
       await conn.rollback();
       return res.status(400).json({ success: false, message: 'Donation has already been recorded for this appointment' });
+    }
+    if (appt.in_cooldown) {
+      await conn.rollback();
+      return res.status(400).json({
+        success: false,
+        message: `Donor is within the 3-month recovery period (last donated ${appt.last_donation_date}). Eligible again on ${appt.next_eligible_date}.`
+      });
     }
 
     // 2. Insert donation record

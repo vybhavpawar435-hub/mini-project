@@ -23,7 +23,10 @@ if (Test-PortOpen 3306) {
     $mysqlIni = "C:\xampp\mysql\bin\my.ini"
     if (Test-Path $mysqlExe) {
         Start-Process -FilePath $mysqlExe -ArgumentList "--defaults-file=`"$mysqlIni`" --standalone" -WindowStyle Hidden
-        Start-Sleep -Seconds 3
+        for ($w = 1; $w -le 10; $w++) {
+            Start-Sleep -Seconds 1
+            if (Test-PortOpen 3306) { break }
+        }
     } else {
         Write-Host "  WARNING: MySQL executable not found at $mysqlExe" -ForegroundColor Red
     }

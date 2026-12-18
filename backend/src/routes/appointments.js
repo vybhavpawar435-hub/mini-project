@@ -29,7 +29,13 @@ router.post('/book', authenticate, authorize('donor'), async (req, res) => {
   }
 
   // Get donor profile for logged-in user
-  const [donorRows] = await db.execute('SELECT id, status FROM donors WHERE user_id = ?', [req.user.id]);
+  const [donorRows] = await db.execute(`
+    SELECT id, status,
+           DATE_FORMAT(last_donation_date, '%Y-%m-%d') as last_donation_date,
+           DATE_FORMAT(DATE_ADD(last_donation_date, INTERVAL 3 MONTH), '%Y-%m-%d') as next_eligible_date
+    FROM donors
+    WHERE user_id = ?
+  `, [req.user.id]);
   if (donorRows.length === 0) {
     return res.status(404).json({ success: false, message: 'Donor profile not found' });
   }
@@ -57,7 +63,9 @@ router.post('/book', authenticate, authorize('donor'), async (req, res) => {
 
     // 2. Row-level lock on the donation slot using SELECT ... FOR UPDATE
     const [slots] = await conn.execute(
-      'SELECT id, capacity, available_capacity, status FROM donation_slots WHERE id = ? FOR UPDATE',
+      `SELECT id, capacity, available_capacity, status,
+              DATE_FORMAT(slot_date, '%Y-%m-%d') as slot_date_str
+       FROM donation_slots WHERE id = ? FOR UPDATE`,
       [slot_id]
     );
 
@@ -70,6 +78,15 @@ router.post('/book', authenticate, authorize('donor'), async (req, res) => {
     if (slot.status !== 'open' || slot.available_capacity <= 0) {
       await conn.rollback();
       return res.status(400).json({ success: false, message: 'This slot is full or unavailable for booking' });
+    }
+
+    // Enforce 3-month (90-day / 3 calendar months) post-donation cooldown
+    if (donor.last_donation_date && donor.next_eligible_date && slot.slot_date_str < donor.next_eligible_date) {
+      await conn.rollback();
+      return res.status(403).json({
+        success: false,
+        message: `You donated on ${donor.last_donation_date}. Donors must wait 3 months before donating again. Next eligible date: ${donor.next_eligible_date}.`
+      });
     }
 
     // 3. Get active scheduling algorithm

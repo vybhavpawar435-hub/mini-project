@@ -116,9 +116,30 @@ export const DonorDashboard = () => {
   }
 
   const activeBookings = appointments.filter((a) => ['waiting', 'confirmed'].includes(a.status));
+  const inCooldown = Boolean(profile?.is_in_cooldown);
+  const nextEligibleStr = profile?.next_eligible_date;
+
+  const isSlotBlockedByCooldown = (slot) => {
+    if (!profile?.last_donation_date_formatted || !nextEligibleStr) return false;
+    const slotDay = (slot.slot_date_formatted || slot.slot_date || '').slice(0, 10);
+    return slotDay && slotDay < nextEligibleStr;
+  };
 
   return (
     <div className="space-y-6">
+      {/* 3-Month Cooldown Banner */}
+      {inCooldown && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="text-xs leading-relaxed">
+            <span className="font-bold">3-Month Post-Donation Recovery Period Active:</span> You donated on{' '}
+            <span className="font-semibold">{formatDate(profile.last_donation_date_formatted)}</span>. For your health and safety, donors must wait 3 months between donations.
+          </div>
+          <span className="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-[11px] font-bold text-amber-900 whitespace-nowrap self-start sm:self-auto">
+            Eligible: {formatDate(nextEligibleStr)} ({profile.cooldown_days_remaining}d left)
+          </span>
+        </div>
+      )}
+
       {/* Notifications */}
       {successMessage && (
         <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-center justify-between">
@@ -345,11 +366,13 @@ export const DonorDashboard = () => {
 
                   <button
                     onClick={() => setSelectedSlot(slot)}
-                    disabled={slot.available_capacity <= 0}
-                    className="w-full mt-4 py-2 px-3 bg-red-600 hover:bg-red-700 disabled:bg-slate-300 text-white font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5"
+                    disabled={slot.available_capacity <= 0 || isSlotBlockedByCooldown(slot)}
+                    className="w-full mt-4 py-2 px-3 bg-red-600 hover:bg-red-700 disabled:bg-slate-200 disabled:text-slate-500 text-white font-semibold text-xs rounded-xl transition-colors flex items-center justify-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Reserve Slot
+                    {isSlotBlockedByCooldown(slot)
+                      ? `Eligible after ${formatDate(nextEligibleStr)}`
+                      : 'Reserve Slot'}
                   </button>
                 </div>
               ))}
